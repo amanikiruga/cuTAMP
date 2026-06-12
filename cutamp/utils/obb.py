@@ -97,8 +97,10 @@ def get_object_obb(obj: Obstacle, shrink_dist: Optional[float] = None) -> Orient
 
     half_extents = extents / 2
     if shrink_dist is not None:
-        half_extents[:2] -= shrink_dist
+        # Clamp the shrink so small placement surfaces (e.g. a caddy compartment) don't go non-positive.
+        # Robust for any surface size; avoids hard-failing planning on tight targets.
+        half_extents[:2] = torch.maximum(half_extents[:2] - shrink_dist, 0.25 * half_extents[:2])
     if (half_extents <= 0.0).any():
-        raise ValueError(f"Shrunk OBB for {obj.name} has half extents <= 0 ({half_extents})")
+        raise ValueError(f"OBB for {obj.name} has non-positive half extents ({half_extents})")
 
     return OrientedBoundingBox(center=center, half_extents=half_extents, quat_wxyz=quat_wxyz, surface_z=surface_z)
